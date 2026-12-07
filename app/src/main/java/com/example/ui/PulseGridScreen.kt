@@ -1,16 +1,12 @@
 package com.example.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,9 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -40,7 +33,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -48,20 +40,20 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.AppLanguage
+import com.example.model.BarSubdivision
 import com.example.model.ComplexityLevel
 import com.example.model.DrumVoice
 import com.example.model.GrooveStyle
@@ -71,23 +63,25 @@ import com.example.model.TimeSignature
 fun PulseGridScreen(
   uiState: PulseGridUiState,
   onTogglePlayPause: () -> Unit,
-  onRegenerateNow: () -> Unit,
+  onRandomizeAll: () -> Unit,
   onRerollUpcoming: () -> Unit,
   onAdjustBpm: (Int) -> Unit,
   onSetBpm: (Int) -> Unit,
   onTapTempo: () -> Unit,
-  onSelectStyle: (GrooveStyle) -> Unit,
-  onSelectComplexity: (ComplexityLevel) -> Unit,
+  onSelectLanguage: (AppLanguage) -> Unit,
   onToggleContinuous: () -> Unit,
-  onToggleMixedMeters: () -> Unit,
   onSetBarTimeSignature: (barIndex: Int, TimeSignature) -> Unit,
+  onSetBarSubdivision: (barIndex: Int, BarSubdivision) -> Unit,
+  onSetBarStyle: (barIndex: Int, GrooveStyle) -> Unit,
+  onSetBarComplexity: (barIndex: Int, ComplexityLevel) -> Unit,
+  onRandomizeBar: (barIndex: Int) -> Unit,
   onToggleBarLoop: (barIndex: Int) -> Unit,
   onClearBarLoop: () -> Unit,
   onRemoveBar: (barIndex: Int) -> Unit,
   onAddBar: () -> Unit,
   onToggleMuteVoice: (DrumVoice) -> Unit,
+  onSetVoiceVolume: (DrumVoice, Float) -> Unit,
   onToggleClick: () -> Unit,
-  onToggleSwing: () -> Unit,
   onToggleStep: (barIndex: Int, stepIndex: Int, voice: DrumVoice) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -114,25 +108,17 @@ fun PulseGridScreen(
               .verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          StudioHeader(uiState = uiState)
+          StudioHeader(uiState = uiState, onSelectLanguage = onSelectLanguage)
           TransportConsoleCard(
             uiState = uiState,
             onTogglePlayPause = onTogglePlayPause,
-            onRegenerateNow = onRegenerateNow,
+            onRandomizeAll = onRandomizeAll,
             onAdjustBpm = onAdjustBpm,
             onSetBpm = onSetBpm,
             onTapTempo = onTapTempo,
             onToggleContinuous = onToggleContinuous,
-            onToggleMixedMeters = onToggleMixedMeters,
             onToggleClick = onToggleClick,
-            onToggleSwing = onToggleSwing,
             onToggleBarLoop = onToggleBarLoop,
-          )
-          StyleAndComplexitySpoilers(
-            selectedStyle = uiState.style,
-            selectedComplexity = uiState.complexity,
-            onSelectStyle = onSelectStyle,
-            onSelectComplexity = onSelectComplexity,
           )
           UpcomingPreviewCard(
             uiState = uiState,
@@ -150,15 +136,23 @@ fun PulseGridScreen(
         ) {
           FourBarSequenceMatrix(
             sequence = uiState.currentSequence,
+            language = uiState.language,
             isPlaying = uiState.isPlaying,
             playbackPosition = uiState.playbackPosition,
             loopedBarIndex = uiState.loopedBarIndex,
             mutedVoices = uiState.mutedVoices,
+            voiceVolumes = uiState.voiceVolumes,
+            barStyles = uiState.barStyles,
+            barComplexities = uiState.barComplexities,
             onSetBarTimeSignature = onSetBarTimeSignature,
-            onToggleBarLoop = onToggleBarLoop,
+            onSetBarSubdivision = onSetBarSubdivision,
+            onSetBarStyle = onSetBarStyle,
+            onSetBarComplexity = onSetBarComplexity,
+            onRandomizeBar = onRandomizeBar,
             onRemoveBar = onRemoveBar,
             onAddBar = onAddBar,
             onToggleMuteVoice = onToggleMuteVoice,
+            onSetVoiceVolume = onSetVoiceVolume,
             onToggleStep = onToggleStep,
           )
         }
@@ -175,37 +169,37 @@ fun PulseGridScreen(
           modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          StudioHeader(uiState = uiState)
+          StudioHeader(uiState = uiState, onSelectLanguage = onSelectLanguage)
           TransportConsoleCard(
             uiState = uiState,
             onTogglePlayPause = onTogglePlayPause,
-            onRegenerateNow = onRegenerateNow,
+            onRandomizeAll = onRandomizeAll,
             onAdjustBpm = onAdjustBpm,
             onSetBpm = onSetBpm,
             onTapTempo = onTapTempo,
             onToggleContinuous = onToggleContinuous,
-            onToggleMixedMeters = onToggleMixedMeters,
             onToggleClick = onToggleClick,
-            onToggleSwing = onToggleSwing,
             onToggleBarLoop = onToggleBarLoop,
-          )
-          StyleAndComplexitySpoilers(
-            selectedStyle = uiState.style,
-            selectedComplexity = uiState.complexity,
-            onSelectStyle = onSelectStyle,
-            onSelectComplexity = onSelectComplexity,
           )
           FourBarSequenceMatrix(
             sequence = uiState.currentSequence,
+            language = uiState.language,
             isPlaying = uiState.isPlaying,
             playbackPosition = uiState.playbackPosition,
             loopedBarIndex = uiState.loopedBarIndex,
             mutedVoices = uiState.mutedVoices,
+            voiceVolumes = uiState.voiceVolumes,
+            barStyles = uiState.barStyles,
+            barComplexities = uiState.barComplexities,
             onSetBarTimeSignature = onSetBarTimeSignature,
-            onToggleBarLoop = onToggleBarLoop,
+            onSetBarSubdivision = onSetBarSubdivision,
+            onSetBarStyle = onSetBarStyle,
+            onSetBarComplexity = onSetBarComplexity,
+            onRandomizeBar = onRandomizeBar,
             onRemoveBar = onRemoveBar,
             onAddBar = onAddBar,
             onToggleMuteVoice = onToggleMuteVoice,
+            onSetVoiceVolume = onSetVoiceVolume,
             onToggleStep = onToggleStep,
           )
           UpcomingPreviewCard(
@@ -220,7 +214,10 @@ fun PulseGridScreen(
 }
 
 @Composable
-private fun StudioHeader(uiState: PulseGridUiState) {
+private fun StudioHeader(
+  uiState: PulseGridUiState,
+  onSelectLanguage: (AppLanguage) -> Unit,
+) {
   val barCount = uiState.currentSequence.bars.size
   val activeBarIdx = uiState.playbackPosition.barIndex.coerceIn(0, barCount - 1)
   val activeBar = uiState.currentSequence.bars[activeBarIdx]
@@ -272,32 +269,100 @@ private fun StudioHeader(uiState: PulseGridUiState) {
       }
     }
 
-    SketchCard(
-      seed = 2,
-      fillColor = MaterialTheme.colorScheme.surface,
-      borderColor = MaterialTheme.colorScheme.outline,
-      strokeWidth = 1.3.dp,
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Row(
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      LanguageTogglePill(
+        selectedLanguage = uiState.language,
+        onSelectLanguage = onSelectLanguage,
+      )
+
+      SketchCard(
+        seed = 2,
+        fillColor = MaterialTheme.colorScheme.surface,
+        borderColor = MaterialTheme.colorScheme.outline,
+        strokeWidth = 1.3.dp,
       ) {
-        Text(
-          text =
-            if (loopedIdx != null) "${stringResource(R.string.label_bar)} ${loopedIdx + 1}"
-            else "${stringResource(R.string.label_bar)} ${activeBarIdx + 1}/$barCount",
-          style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        SketchPencilDivider(modifier = Modifier.width(1.dp).height(14.dp))
-        Text(
-          text = "${stringResource(R.string.label_beat)} ${uiState.playbackPosition.beatIndex + 1}/${activeBar.timeSignature.beats}",
-          style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text =
+              if (loopedIdx != null) "${stringResource(R.string.label_bar)} ${loopedIdx + 1}"
+              else "${stringResource(R.string.label_bar)} ${activeBarIdx + 1}/$barCount",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          SketchPencilDivider(modifier = Modifier.width(1.dp).height(14.dp))
+          Text(
+            text = "${stringResource(R.string.label_beat)} ${uiState.playbackPosition.beatIndex + 1}/${activeBar.timeSignature.beats}",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LanguageTogglePill(
+  selectedLanguage: AppLanguage,
+  onSelectLanguage: (AppLanguage) -> Unit,
+) {
+  val ink = MaterialTheme.colorScheme.outline
+  val nextLanguage =
+    if (selectedLanguage == AppLanguage.UKRAINIAN) AppLanguage.ENGLISH
+    else AppLanguage.UKRAINIAN
+  val cd =
+    if (nextLanguage == AppLanguage.ENGLISH) stringResource(R.string.cd_language_en)
+    else stringResource(R.string.cd_language_uk)
+
+  Box(
+    modifier =
+      Modifier.minimumInteractiveComponentSize()
+        .clickable(onClickLabel = cd) { onSelectLanguage(nextLanguage) }
+        .semantics { contentDescription = cd }
+        .testTag("language_toggle_button"),
+    contentAlignment = Alignment.Center,
+  ) {
+    Row(
+      modifier =
+        Modifier.pencilFrame(
+            borderColor = ink,
+            fillColor = MaterialTheme.colorScheme.surface,
+            strokeWidth = 1.3.dp,
+            seed = 3,
+            doubleStroke = false,
+          )
+          .padding(2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      AppLanguage.entries.forEach { lang ->
+        val isSelected = lang == selectedLanguage
+        Box(
+          modifier =
+            Modifier.background(
+                if (isSelected) ink else MaterialTheme.colorScheme.surface
+              )
+              .padding(horizontal = 5.dp, vertical = 3.dp)
+              .testTag("language_segment_${lang.code}"),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = lang.shortLabel,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color =
+              if (isSelected) MaterialTheme.colorScheme.onPrimary
+              else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
     }
   }
@@ -307,14 +372,12 @@ private fun StudioHeader(uiState: PulseGridUiState) {
 private fun TransportConsoleCard(
   uiState: PulseGridUiState,
   onTogglePlayPause: () -> Unit,
-  onRegenerateNow: () -> Unit,
+  onRandomizeAll: () -> Unit,
   onAdjustBpm: (Int) -> Unit,
   onSetBpm: (Int) -> Unit,
   onTapTempo: () -> Unit,
   onToggleContinuous: () -> Unit,
-  onToggleMixedMeters: () -> Unit,
   onToggleClick: () -> Unit,
-  onToggleSwing: () -> Unit,
   onToggleBarLoop: (Int) -> Unit,
 ) {
   val barCount = uiState.currentSequence.bars.size
@@ -386,7 +449,7 @@ private fun TransportConsoleCard(
         Slider(
           value = uiState.bpm.toFloat(),
           onValueChange = { onSetBpm(it.toInt()) },
-          valueRange = 50f..220f,
+          valueRange = 50f..300f,
           modifier = Modifier.weight(1f).height(26.dp).testTag("bpm_slider"),
           colors =
             SliderDefaults.colors(
@@ -448,16 +511,16 @@ private fun TransportConsoleCard(
 
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Box(
           modifier =
-            Modifier.weight(1.2f)
-              .height(42.dp)
+            Modifier.weight(1f)
+              .height(44.dp)
               .pencilFrame(
                 borderColor = ink,
                 fillColor = ink,
-                strokeWidth = 1.8.dp,
+                strokeWidth = 1.6.dp,
                 seed = 71,
                 doubleStroke = true,
               )
@@ -466,6 +529,7 @@ private fun TransportConsoleCard(
           contentAlignment = Alignment.Center,
         ) {
           Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
           ) {
@@ -473,16 +537,18 @@ private fun TransportConsoleCard(
               imageVector = if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
               contentDescription = stringResource(R.string.cd_play_pause),
               tint = MaterialTheme.colorScheme.onPrimary,
-              modifier = Modifier.size(20.dp),
+              modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
               text =
                 if (uiState.isPlaying) stringResource(R.string.action_pause)
                 else stringResource(R.string.action_play),
-              style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+              style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onPrimary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -490,34 +556,34 @@ private fun TransportConsoleCard(
         Box(
           modifier =
             Modifier.weight(1f)
-              .height(42.dp)
+              .height(44.dp)
               .pencilFrame(
                 borderColor = ink,
                 fillColor = MaterialTheme.colorScheme.surface,
-                strokeWidth = 1.5.dp,
+                strokeWidth = 1.6.dp,
                 seed = 72,
                 doubleStroke = true,
                 hatchFill = true,
               )
-              .clickable(onClick = onRegenerateNow)
-              .testTag("new_pattern_button"),
+              .clickable(onClick = onRandomizeAll)
+              .testTag("random_all_button"),
           contentAlignment = Alignment.Center,
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
           ) {
             Icon(
               imageVector = Icons.Filled.Shuffle,
-              contentDescription = stringResource(R.string.cd_regenerate),
+              contentDescription = stringResource(R.string.cd_random_all),
               tint = MaterialTheme.colorScheme.onSurface,
-              modifier = Modifier.size(16.dp),
+              modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
-              text = stringResource(R.string.action_new_pattern),
-              style = MaterialTheme.typography.labelLarge,
+              text = stringResource(R.string.action_random_all),
+              style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
               fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
@@ -529,7 +595,7 @@ private fun TransportConsoleCard(
 
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         SketchTogglePill(
           label =
@@ -543,15 +609,6 @@ private fun TransportConsoleCard(
         )
 
         SketchTogglePill(
-          label = stringResource(R.string.label_mixed_meters),
-          selected = uiState.mixedMetersEnabled,
-          icon = Icons.Filled.Tune,
-          seed = 82,
-          onClick = onToggleMixedMeters,
-          modifier = Modifier.weight(1f).testTag("mixed_meters_toggle_button"),
-        )
-
-        SketchTogglePill(
           label = stringResource(R.string.label_click),
           selected = uiState.clickEnabled,
           icon =
@@ -560,15 +617,6 @@ private fun TransportConsoleCard(
           seed = 83,
           onClick = onToggleClick,
           modifier = Modifier.weight(1f).testTag("click_toggle_button"),
-        )
-
-        SketchTogglePill(
-          label = stringResource(R.string.label_swing),
-          selected = uiState.swingEnabled,
-          icon = Icons.Filled.GraphicEq,
-          seed = 84,
-          onClick = onToggleSwing,
-          modifier = Modifier.weight(1f).testTag("swing_toggle_button"),
         )
       }
     }
@@ -660,220 +708,6 @@ private fun SketchTogglePill(
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun StyleAndComplexitySpoilers(
-  selectedStyle: GrooveStyle,
-  selectedComplexity: ComplexityLevel,
-  onSelectStyle: (GrooveStyle) -> Unit,
-  onSelectComplexity: (ComplexityLevel) -> Unit,
-) {
-  var styleExpanded by rememberSaveable { mutableStateOf(false) }
-  var complexityExpanded by rememberSaveable { mutableStateOf(false) }
-  val ink = MaterialTheme.colorScheme.outline
-
-  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      SpoilerHeaderButton(
-        label = stringResource(R.string.label_style_spoiler, selectedStyle.displayName),
-        expanded = styleExpanded,
-        contentDescription = stringResource(R.string.cd_toggle_style_spoiler),
-        seed = 91,
-        onClick = { styleExpanded = !styleExpanded },
-        modifier = Modifier.weight(1f).testTag("style_spoiler_button"),
-      )
-
-      SpoilerHeaderButton(
-        label = stringResource(R.string.label_complexity_spoiler, selectedComplexity.displayName),
-        expanded = complexityExpanded,
-        contentDescription = stringResource(R.string.cd_toggle_complexity_spoiler),
-        seed = 92,
-        onClick = { complexityExpanded = !complexityExpanded },
-        modifier = Modifier.weight(1f).testTag("complexity_spoiler_button"),
-      )
-    }
-
-    AnimatedVisibility(
-      visible = styleExpanded,
-      enter = expandVertically(),
-      exit = shrinkVertically(),
-    ) {
-      SketchCard(
-        seed = 95,
-        fillColor = MaterialTheme.colorScheme.surface,
-        borderColor = ink,
-        strokeWidth = 1.5.dp,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column(
-          modifier = Modifier.padding(10.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(
-            text = stringResource(R.string.label_style_section),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            GrooveStyle.entries.forEachIndexed { idx, style ->
-              val isSelected = style == selectedStyle
-              Box(
-                modifier =
-                  Modifier.minimumInteractiveComponentSize()
-                    .pencilFrame(
-                      borderColor = ink,
-                      fillColor =
-                        if (isSelected) ink
-                        else MaterialTheme.colorScheme.surface,
-                      strokeWidth = if (isSelected) 1.6.dp else 1.2.dp,
-                      seed = 100 + idx,
-                      doubleStroke = isSelected,
-                    )
-                    .clickable { onSelectStyle(style) }
-                    .testTag("style_chip_${style.name.lowercase()}"),
-                contentAlignment = Alignment.Center,
-              ) {
-                Text(
-                  text = style.displayName,
-                  style = MaterialTheme.typography.labelLarge,
-                  fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                  color =
-                    if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
-                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                )
-              }
-            }
-          }
-        }
-      }
-    }
-
-    AnimatedVisibility(
-      visible = complexityExpanded,
-      enter = expandVertically(),
-      exit = shrinkVertically(),
-    ) {
-      SketchCard(
-        seed = 96,
-        fillColor = MaterialTheme.colorScheme.surface,
-        borderColor = ink,
-        strokeWidth = 1.5.dp,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column(
-          modifier = Modifier.padding(10.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(
-            text = stringResource(R.string.label_complexity_section),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            ComplexityLevel.entries.forEachIndexed { idx, level ->
-              val isSelected = level == selectedComplexity
-              Box(
-                modifier =
-                  Modifier.weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .pencilFrame(
-                      borderColor = ink,
-                      fillColor =
-                        if (isSelected) ink
-                        else MaterialTheme.colorScheme.surface,
-                      strokeWidth = if (isSelected) 1.6.dp else 1.2.dp,
-                      seed = 120 + idx,
-                      doubleStroke = isSelected,
-                    )
-                    .clickable { onSelectComplexity(level) }
-                    .testTag("complexity_chip_${level.name.lowercase()}"),
-                contentAlignment = Alignment.Center,
-              ) {
-                Text(
-                  text = level.displayName,
-                  style = MaterialTheme.typography.labelSmall,
-                  fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                  color =
-                    if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
-                )
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun SpoilerHeaderButton(
-  label: String,
-  expanded: Boolean,
-  contentDescription: String,
-  seed: Int,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  val ink = MaterialTheme.colorScheme.outline
-  val fillColor =
-    if (expanded) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.surface
-
-  Box(
-    modifier =
-      modifier
-        .heightIn(min = 38.dp)
-        .pencilFrame(
-          borderColor = ink,
-          fillColor = fillColor,
-          strokeWidth = if (expanded) 1.7.dp else 1.3.dp,
-          seed = seed,
-          doubleStroke = expanded,
-        )
-        .clickable(onClick = onClick),
-    contentAlignment = Alignment.Center,
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
-      )
-      Icon(
-        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-        contentDescription = contentDescription,
-        tint = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(18.dp),
-      )
-    }
-  }
-}
-
 @Composable
 private fun UpcomingPreviewCard(
   uiState: PulseGridUiState,
@@ -909,12 +743,19 @@ private fun UpcomingPreviewCard(
                   loopedIdx + 1,
                   uiState.currentSequence.bars[loopedIdx].timeSignature.label,
                 )
-              uiState.continuousMode ->
+              uiState.continuousMode -> {
+                val distinctStyles = uiState.nextSequence.bars.map { it.style }.distinct()
+                val distinctComplexities = uiState.nextSequence.bars.map { it.complexity }.distinct()
+                val styleSummary =
+                  distinctStyles.joinToString("/") { it.label(uiState.language) }
+                val complexitySummary =
+                  distinctComplexities.joinToString("/") { it.label(uiState.language) }
                 stringResource(
                   R.string.status_next_queued,
-                  uiState.nextSequence.style.displayName,
-                  uiState.nextSequence.complexity.displayName,
+                  styleSummary,
+                  complexitySummary,
                 )
+              }
               else -> stringResource(R.string.status_holding)
             },
           style = MaterialTheme.typography.labelSmall,
@@ -923,7 +764,10 @@ private fun UpcomingPreviewCard(
           overflow = TextOverflow.Ellipsis,
         )
         Text(
-          text = uiState.nextSequence.bars.joinToString(" • ") { it.timeSignature.label },
+          text =
+            uiState.nextSequence.bars.joinToString(" • ") {
+              "${it.timeSignature.label}(${it.subdivision.shortLabel})"
+            },
           style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,

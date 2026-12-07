@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
 import com.example.model.BarPattern
+import com.example.model.BarSubdivision
 import com.example.model.DrumVoice
 import com.example.model.PlaybackPosition
 import com.example.model.RhythmSequence
@@ -36,6 +37,7 @@ class RhythmAudioEngine(
   private val snareGhostVariants = Array(2) { idx -> synthesizeSnareVariant(idx + 10, isGhost = true) }
   private val hatClosedVariants = Array(3) { idx -> synthesizeHiHatVariant(idx, isOpen = false) }
   private val hatOpenVariants = Array(2) { idx -> synthesizeHiHatVariant(idx + 10, isOpen = true) }
+  private val crashVariants = Array(2) { idx -> synthesizeCrashVariant(idx) }
   private val clickDownbeatSamples = synthesizeClick(freqHz = 1320f, gain = 0.24f)
   private val clickBeatSamples = synthesizeClick(freqHz = 880f, gain = 0.16f)
 
@@ -43,6 +45,7 @@ class RhythmAudioEngine(
   private var kickRrIndex = 0
   private var snareRrIndex = 0
   private var hatRrIndex = 0
+  private var crashRrIndex = 0
 
   private val lifecycleLock = Any()
   private val sessionCounter = AtomicLong(0L)
@@ -52,11 +55,14 @@ class RhythmAudioEngine(
   @Volatile private var currentSequence: RhythmSequence? = null
   @Volatile private var queuedSequence: RhythmSequence? = null
   @Volatile private var bpm: Int = 105
-  @Volatile private var swingAmount: Float = 0f
   @Volatile private var clickEnabled: Boolean = true
   @Volatile private var continuousMode: Boolean = true
   @Volatile private var loopedBarIndex: Int? = null
   @Volatile private var mutedVoices: Set<DrumVoice> = emptySet()
+  @Volatile private var kickVolume: Float = 1f
+  @Volatile private var snareVolume: Float = 1f
+  @Volatile private var hatVolume: Float = 1f
+  @Volatile private var crashVolume: Float = 1f
 
   private var audioThread: Thread? = null
 
@@ -84,11 +90,7 @@ class RhythmAudioEngine(
   }
 
   fun updateTempo(newBpm: Int) {
-    bpm = newBpm.coerceIn(50, 220)
-  }
-
-  fun updateSwing(amount: Float) {
-    swingAmount = amount.coerceIn(0f, 0.35f)
+    bpm = newBpm.coerceIn(50, 300)
   }
 
   fun updateClickEnabled(enabled: Boolean) {
@@ -105,6 +107,23 @@ class RhythmAudioEngine(
 
   fun updateMutedVoices(muted: Set<DrumVoice>) {
     mutedVoices = muted.toSet()
+  }
+
+  fun updateVoiceVolume(voice: DrumVoice, volume: Float) {
+    val clamped = volume.coerceIn(0f, 1f)
+    when (voice) {
+      DrumVoice.KICK -> kickVolume = clamped
+      DrumVoice.SNARE -> snareVolume = clamped
+      DrumVoice.HI_HAT -> hatVolume = clamped
+      DrumVoice.CRASH -> crashVolume = clamped
+    }
+  }
+
+  fun updateVoiceVolumes(volumes: Map<DrumVoice, Float>) {
+    kickVolume = (volumes[DrumVoice.KICK] ?: 1f).coerceIn(0f, 1f)
+    snareVolume = (volumes[DrumVoice.SNARE] ?: 1f).coerceIn(0f, 1f)
+    hatVolume = (volumes[DrumVoice.HI_HAT] ?: 1f).coerceIn(0f, 1f)
+    crashVolume = (volumes[DrumVoice.CRASH] ?: 1f).coerceIn(0f, 1f)
   }
 
   fun start(initialSequence: RhythmSequence) {
@@ -252,7 +271,7 @@ class RhythmAudioEngine(
               startOffsetInChunk = triggerAt,
               activeVoices = activeVoices,
             )
-            val beatIdx = stepIndex / currentBar.timeSignature.stepsPerBeat
+            val beatIdx = stepIndex / currentBar.stepsPerBeat
             onPositionChanged(
               PlaybackPosition(
                 barIndex = barIndex,
@@ -263,9 +282,11 @@ class RhythmAudioEngine(
             )
           }
 
-          // Advance strictly on the exact Double-precision tempo grid to eliminate drift
-          val baseStepSamples = (sampleRate * 60.0) / (bpm * 4.0)
-          gridStepSampleExact += baseStepSamples
+          // Advance strictly on the exact Double-precision tempo grid for current bar subdivision
+          val currentStepsPerQuarter =
+            currentBar?.timeSignature?.stepsPerQuarterFor(currentBar.subdivision) ?: 4.0
+          val currentBaseStepSamples = (sampleRate * 60.0) / (bpm * currentStepsPerQuarter)
+          gridStepSampleExact += currentBaseStepSamples
 
           stepIndex++
           if (stepIndex >= stepsInBar) {
@@ -289,9 +310,7 @@ class RhythmAudioEngine(
             }
           }
 
-          // Apply swing purely as a delay on odd 16th steps without mutating the base grid
-          val nextSwingDelay = if (stepIndex % 2 == 1) baseStepSamples * swingAmount else 0.0
-          nextTriggerSample = (gridStepSampleExact + nextSwingDelay).toLong()
+          nextTriggerSample = gridStepSampleExact.toLong()
         }
 
         if (activeSessionId != sessionId) break
@@ -370,28 +389,43 @@ class RhythmAudioEngine(
   ) {
     val hits = bar.steps.getOrNull(stepIndex) ?: emptySet()
     val muted = mutedVoices
-    val spb = bar.timeSignature.stepsPerBeat
+    val kickVol = kickVolume
+    val snareVol = snareVolume
+    val hatVol = hatVolume
+    val crashVol = crashVolume
+    val spb = bar.stepsPerBeat
     val isDownbeat = stepIndex == 0
     val isBeatStart = stepIndex % spb == 0
-    val isEighth = stepIndex % 2 == 0
+    val subInBeat = stepIndex % spb
+    val isEighthLike =
+      when (spb) {
+        2 -> subInBeat == 0
+        3 -> subInBeat == 0 || subInBeat == 2
+        4 -> subInBeat == 0 || subInBeat == 2
+        5 -> subInBeat == 0 || subInBeat == 3
+        6 -> subInBeat == 0 || subInBeat == 3
+        7 -> subInBeat == 0 || subInBeat == 2 || subInBeat == 4
+        8 -> subInBeat % 2 == 0
+        else -> stepIndex % 2 == 0
+      }
 
-    if (DrumVoice.KICK in hits && DrumVoice.KICK !in muted) {
+    if (DrumVoice.KICK in hits && DrumVoice.KICK !in muted && kickVol > 0.001f) {
       val variant = kickVariants[kickRrIndex % kickVariants.size]
       kickRrIndex++
       val velJitter = 0.94f + humanizeRng.nextFloat() * 0.10f
       val accent = if (isDownbeat) 1.0f else if (isBeatStart) 0.92f else 0.82f
-      val microDelay = if (isDownbeat) 0 else humanizeRng.nextInt(0, 40) // <= 0.9ms
+      val microDelay = if (isDownbeat) 0 else humanizeRng.nextInt(0, 40)
       activeVoices +=
         ActiveVoice(
           buffer = variant,
-          gain = accent * velJitter * 0.95f,
+          gain = accent * velJitter * 0.95f * kickVol,
           delaySamples = startOffsetInChunk + microDelay,
           sendToRoom = 0.08f,
         )
     }
 
-    if (DrumVoice.SNARE in hits && DrumVoice.SNARE !in muted) {
-      val isBackbeat = isStrongSnareBeat(bar.timeSignature, stepIndex)
+    if (DrumVoice.SNARE in hits && DrumVoice.SNARE !in muted && snareVol > 0.001f) {
+      val isBackbeat = isStrongSnareBeat(bar, stepIndex)
       val isFillHit = barIndex == totalBars - 1 && stepIndex >= (bar.steps.size * 5) / 8
       val useGhost = !isBackbeat && !isFillHit && !isBeatStart
       val buffer =
@@ -409,19 +443,19 @@ class RhythmAudioEngine(
           useGhost -> 0.44f
           else -> 0.66f
         }
-      val microDelay = humanizeRng.nextInt(4, 72) // <= 1.6ms pocket warmth
+      val microDelay = humanizeRng.nextInt(4, 72)
       activeVoices +=
         ActiveVoice(
           buffer = buffer,
-          gain = dynamicGain * velJitter,
+          gain = dynamicGain * velJitter * snareVol,
           delaySamples = startOffsetInChunk + microDelay,
           sendToRoom = if (useGhost) 0.12f else 0.22f,
         )
     }
 
-    if (DrumVoice.HI_HAT in hits && DrumVoice.HI_HAT !in muted) {
+    if (DrumVoice.HI_HAT in hits && DrumVoice.HI_HAT !in muted && hatVol > 0.001f) {
       val isPhrasePickup = barIndex == totalBars - 1 && stepIndex == bar.steps.size - 2
-      val isOffbeatAccent = stepIndex % 4 == 2 && !isBeatStart && humanizeRng.nextFloat() < 0.35f
+      val isOffbeatAccent = isEighthLike && !isBeatStart && humanizeRng.nextFloat() < 0.30f
       val isOpen = isPhrasePickup || isOffbeatAccent
       val buffer =
         if (isOpen) {
@@ -435,20 +469,36 @@ class RhythmAudioEngine(
         when {
           isOpen -> 0.78f
           isBeatStart -> 0.84f
-          isEighth -> 0.62f
+          isEighthLike -> 0.62f
           else -> 0.42f
         }
-      val microDelay = humanizeRng.nextInt(0, 60) // <= 1.3ms
+      val microDelay = humanizeRng.nextInt(0, 60)
       activeVoices +=
         ActiveVoice(
           buffer = buffer,
-          gain = dynamicGain * velJitter,
+          gain = dynamicGain * velJitter * hatVol,
           delaySamples = startOffsetInChunk + microDelay,
           sendToRoom = if (isOpen) 0.18f else 0.10f,
         )
     }
 
-    if (clickEnabled && stepIndex % bar.timeSignature.clickStepInterval == 0) {
+    if (DrumVoice.CRASH in hits && DrumVoice.CRASH !in muted && crashVol > 0.001f) {
+      val variant = crashVariants[crashRrIndex % crashVariants.size]
+      crashRrIndex++
+      val velJitter = 0.92f + humanizeRng.nextFloat() * 0.14f
+      val accent = if (isDownbeat) 0.88f else if (isBeatStart) 0.74f else 0.64f
+      val microDelay = if (isDownbeat) 0 else humanizeRng.nextInt(0, 44)
+      activeVoices +=
+        ActiveVoice(
+          buffer = variant,
+          gain = accent * velJitter * crashVol,
+          delaySamples = startOffsetInChunk + microDelay,
+          sendToRoom = 0.24f,
+        )
+    }
+
+    val clickInterval = bar.timeSignature.clickStepIntervalFor(bar.subdivision)
+    if (clickEnabled && stepIndex % clickInterval == 0) {
       val isBarDownbeat = stepIndex == 0 && (barIndex == 0 || loopedBarIndex == barIndex)
       activeVoices +=
         ActiveVoice(
@@ -460,17 +510,22 @@ class RhythmAudioEngine(
     }
   }
 
-  private fun isStrongSnareBeat(timeSignature: TimeSignature, step: Int): Boolean =
-    when (timeSignature) {
-      TimeSignature.TWO_FOUR -> step == 4
-      TimeSignature.THREE_FOUR -> step == 4 || step == 8
-      TimeSignature.FOUR_FOUR -> step == 4 || step == 12
-      TimeSignature.FIVE_FOUR -> step == 4 || step == 12 || step == 16
-      TimeSignature.FIVE_EIGHT -> step == 4 || step == 6
-      TimeSignature.SIX_EIGHT -> step == 6
-      TimeSignature.SEVEN_EIGHT -> step == 4 || step == 10
-      TimeSignature.NINE_EIGHT -> step == 6 || step == 12
+  private fun isStrongSnareBeat(bar: BarPattern, step: Int): Boolean {
+    val spb = bar.stepsPerBeat
+    val beat = step / spb
+    val sub = step % spb
+    if (sub != 0) return false
+    return when (bar.timeSignature) {
+      TimeSignature.TWO_FOUR -> beat == 1
+      TimeSignature.THREE_FOUR -> beat == 1 || beat == 2
+      TimeSignature.FOUR_FOUR -> beat == 1 || beat == 3
+      TimeSignature.FIVE_FOUR -> beat == 1 || beat == 3 || beat == 4
+      TimeSignature.FIVE_EIGHT -> beat == 2 || beat == 3
+      TimeSignature.SIX_EIGHT -> beat == 3
+      TimeSignature.SEVEN_EIGHT -> beat == 2 || beat == 5
+      TimeSignature.NINE_EIGHT -> beat == 3 || beat == 6
     }
+  }
 
   private fun synthesizeKickVariant(variantSeed: Int): FloatArray {
     val length = (sampleRate * 0.26f).toInt()
@@ -585,6 +640,50 @@ class RhythmAudioEngine(
 
       val mixed = (airHp * 0.56f + metalHp * 0.44f) * exp(-t * decay) + stickPing
       out[i] = mixed * (if (isOpen) 0.46f else 0.40f)
+    }
+    return out
+  }
+
+  private fun synthesizeCrashVariant(variantSeed: Int): FloatArray {
+    val durationSec = 0.72f + (variantSeed % 2) * 0.06f
+    val length = (sampleRate * durationSec).toInt()
+    val out = FloatArray(length)
+    val rng = Random(2447 + variantSeed * 71)
+
+    val baseScale = 1.0 + (variantSeed % 2) * 0.022
+    val freqs = doubleArrayOf(293.0, 417.5, 581.2, 743.8, 912.4, 1188.0, 1540.0).map { it * baseScale }
+    val phases = DoubleArray(freqs.size)
+
+    var prev1 = 0f
+    var prev2 = 0f
+    var metalPrev = 0f
+    var lpWash = 0f
+
+    for (i in 0 until length) {
+      val t = i.toFloat() / sampleRate
+      var metalSum = 0f
+      for (p in freqs.indices) {
+        phases[p] += 2.0 * PI * freqs[p] / sampleRate
+        val s = sin(phases[p]).toFloat()
+        metalSum += if (s >= 0f) 0.15f else -0.15f
+      }
+      val metalHp = metalSum - 0.80f * metalPrev
+      metalPrev = metalSum
+
+      val white = rng.nextFloat() * 2f - 1f
+      val shimmerHp = white - 1.08f * prev1 + 0.36f * prev2
+      prev2 = prev1
+      prev1 = white
+      lpWash += 0.24f * (shimmerHp - lpWash)
+
+      val washEnv = exp(-t * 4.2f)
+      val tailFade = ((length - i) / (sampleRate * 0.065f)).coerceIn(0f, 1f)
+      val stickAttack =
+        if (t < 0.0055f) sin(2.0 * PI * 3200.0 * t).toFloat() * (1f - t / 0.0055f) * 0.30f
+        else 0f
+
+      val raw = ((shimmerHp * 0.48f + lpWash * 0.22f + metalHp * 0.40f) * washEnv + stickAttack) * tailFade
+      out[i] = tanh(raw * 1.15f) * 0.58f
     }
     return out
   }
