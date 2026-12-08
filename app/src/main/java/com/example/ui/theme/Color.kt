@@ -2,14 +2,14 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Monochrome Pencil Sketchbook Palette
-val PaperBackground = Color(0xFFF7F4EC)
-val PaperSurface = Color(0xFFFAF8F2)
-val PaperShaded = Color(0xFFEAE6DC)
-val PaperElevated = Color(0xFFDFDAD0)
+val PaperCream = Color(0xFFFAF6EE)
+val PaperSurface = Color(0xFFF3EEE2)
+val PaperCard = Color(0xFFFCF9F2)
+val RuleLine = Color(0xFFE5DEC9)
+val MarginLine = Color(0xFFDDC8C2)
 
-val GraphiteBlack = Color(0xFF151515)
-val GraphiteMedium = Color(0xFF4A4945)
-val GraphiteLight = Color(0xFF88857D)
-val GraphiteFaint = Color(0xFFC8C4BA)
-val PureWhite = Color(0xFFFFFFFF)
+val InkBlack = Color(0xFF1A1916)
+val InkCharcoal = Color(0xFF2D2B26)
+val PencilMedium = Color(0xFF6B665B)
+val PencilLight = Color(0xFFBDB6A6)
+val PencilFaint = Color(0xFFDED8C8)

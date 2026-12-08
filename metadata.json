@@ -1,6 +1,6 @@
 {
-  "name": "Remix PulseGrid",
-  "description": "Continuously generates 4-bar random rhythmic patterns with mixed time signatures and single-bar looping for playing along.",
+  "name": "Remix ChordSketch",
+  "description": "Hand-drawn guitar chord atlas with all chord types, fretboard positions, and realistic plucked audio playback",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

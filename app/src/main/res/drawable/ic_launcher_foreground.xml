@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/pulsegrid_custom_icon"
+        android:drawable="@drawable/ic_chordsketch_marker_1796665372878"
         android:gravity="center" />
 </layer-list>

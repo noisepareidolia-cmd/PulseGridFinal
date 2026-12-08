@@ -1,50 +1,37 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 
-private val SketchLightColorScheme =
-  lightColorScheme(
-    primary = GraphiteBlack,
-    onPrimary = PaperSurface,
-    primaryContainer = PaperElevated,
-    onPrimaryContainer = GraphiteBlack,
-    secondary = GraphiteMedium,
-    onSecondary = PaperSurface,
-    secondaryContainer = PaperShaded,
-    onSecondaryContainer = GraphiteBlack,
-    tertiary = GraphiteBlack,
-    onTertiary = PureWhite,
-    tertiaryContainer = PaperShaded,
-    onTertiaryContainer = GraphiteBlack,
-    background = PaperBackground,
-    onBackground = GraphiteBlack,
-    surface = PaperSurface,
-    onSurface = GraphiteBlack,
-    surfaceVariant = PaperSurface,
-    onSurfaceVariant = GraphiteMedium,
-    surfaceContainerHigh = PaperShaded,
-    outline = GraphiteBlack,
-    outlineVariant = GraphiteFaint,
-  )
-
-val PulseGridShapes =
-  Shapes(
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(14.dp),
-  )
+private val SketchColorScheme = lightColorScheme(
+  primary = InkBlack,
+  onPrimary = PaperCream,
+  primaryContainer = InkCharcoal,
+  onPrimaryContainer = PaperCream,
+  secondary = PencilMedium,
+  onSecondary = PaperCream,
+  secondaryContainer = PaperSurface,
+  onSecondaryContainer = InkBlack,
+  tertiary = InkCharcoal,
+  onTertiary = PaperCream,
+  background = PaperCream,
+  onBackground = InkBlack,
+  surface = PaperCard,
+  onSurface = InkBlack,
+  surfaceVariant = PaperSurface,
+  onSurfaceVariant = PencilMedium,
+  outline = InkBlack,
+  outlineVariant = PencilLight,
+)
 
 @Composable
-fun PulseGridTheme(content: @Composable () -> Unit) {
+fun ChordSketchTheme(
+  content: @Composable () -> Unit,
+) {
   MaterialTheme(
-    colorScheme = SketchLightColorScheme,
-    typography = PulseGridTypography,
-    shapes = PulseGridShapes,
+    colorScheme = SketchColorScheme,
+    typography = SketchTypography,
     content = content,
   )
 }
