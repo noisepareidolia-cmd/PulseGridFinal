@@ -1,8 +1,6 @@
 {
-  "name": "Remix ChordSketch",
-  "description": "Hand-drawn guitar chord atlas with all chord types, fretboard positions, and realistic plucked audio playback",
+  "name": "Harmonic scales",
+  "description": "Complete collection of harmonic and melodic guitar modes with interactive tablature, fretboard map, construction formulas, metronome, and ear trainer.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

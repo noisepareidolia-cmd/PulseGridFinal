@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "ChordSketch"
+rootProject.name = "HarmonicScales"
 
 include(":app")
